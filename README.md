@@ -2,7 +2,8 @@
 
 Web app for EV owners for scheduling optimal (energy mix based) charging times.
 
-**Live deployment:** https://ev.kacpersatora.tech
+**Live deployment:** https://ev.kacpersatora.tech  
+Self-hosted with Docker Compose (`docker-compose.prod.yml`) on a Linux server behind Cloudflare, connected to Neon PostgreSQL.
 
 - **Frontend** (`frontend/`): TypeScript, React, Vite, Tailwind CSS, Recharts, Vitest
 - **Backend** (`backend/`): Java 21, Spring Boot, Spring Data JPA, JUnit 5, Mockito
