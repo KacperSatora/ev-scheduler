@@ -48,7 +48,6 @@ class ReservationServiceTest {
         Charger charger = new Charger("Bay A1", "London Hub", 150);
         charger.setId(chargerId);
 
-        // Future timestamp with seconds (:45) to verify truncation to whole minutes
         OffsetDateTime startWithSeconds = OffsetDateTime.now(ZoneOffset.UTC)
                 .plusDays(1)
                 .withSecond(45)

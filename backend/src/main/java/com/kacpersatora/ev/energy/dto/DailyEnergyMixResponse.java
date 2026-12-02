@@ -6,8 +6,6 @@ import java.util.Map;
 public record DailyEnergyMixResponse(
         LocalDate date,
         Map<String, Double> averageMix,
-        double cleanEnergyPercentage,
-        int intervalsCount,
-        boolean partial
+        double cleanEnergyPercentage
 ) {
 }

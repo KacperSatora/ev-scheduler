@@ -34,8 +34,9 @@ public class ReservationService {
         Instant startTime = request.startTime()
                 .toInstant()
                 .truncatedTo(ChronoUnit.MINUTES);
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MINUTES);
 
-        if (startTime.isBefore(Instant.now())) {
+        if (startTime.isBefore(now)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Reservation cannot be made for past date");
         }
 

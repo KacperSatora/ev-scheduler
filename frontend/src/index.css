@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --surface: #ffffff;
+  --surface-subtle: #f5f5f5;
+  --surface-hover: #e5e5e5;
+  --surface-highlight: #f0fdf4;
+  --line: #e5e5e5;
+  --line-strong: #a3a3a3;
+  --fg: #171717;
+  --fg-muted: #525252;
+  --brand: #15803d;
+  --brand-hover: #166534;
+  --brand-fg: #15803d;
+  --inverted-bg: #171717;
+  --inverted-fg: #ffffff;
+}
+
+.dark {
+  --surface: #262626;
+  --surface-subtle: #171717;
+  --surface-hover: #404040;
+  --surface-highlight: #14281d;
+  --line: #404040;
+  --line-strong: #737373;
+  --fg: #f5f5f5;
+  --fg-muted: #d4d4d4;
+  --brand: #15803d;
+  --brand-hover: #166534;
+  --brand-fg: #4ade80;
+  --inverted-bg: #f5f5f5;
+  --inverted-fg: #171717;
+}
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-subtle: var(--surface-subtle);
+  --color-hover: var(--surface-hover);
+  --color-highlight: var(--surface-highlight);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--fg-muted);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-fg: var(--brand-fg);
+  --color-inverted-bg: var(--inverted-bg);
+  --color-inverted-fg: var(--inverted-fg);
+}
+
+body {
+  @apply bg-subtle text-fg antialiased;
+}
+
+@layer components {
+  .field-label {
+    @apply block text-xs font-medium text-muted mb-1.5;
+  }
+
+  .field-input {
+    @apply w-full h-10 px-3 text-sm bg-subtle border border-line-strong rounded-md focus:border-brand focus:outline-none;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-md bg-brand hover:bg-brand-hover text-white disabled:opacity-50 transition-colors cursor-pointer;
+  }
+
+  .btn-outline {
+    @apply inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line-strong hover:bg-hover disabled:opacity-50 transition-colors cursor-pointer;
+  }
+
+  .btn-danger {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border border-red-600 text-red-600 hover:bg-red-600 hover:text-white disabled:opacity-50 transition-colors cursor-pointer;
+  }
+
+  .segmented-group {
+    @apply border border-line-strong divide-x divide-line-strong rounded-md overflow-hidden;
+  }
+
+  .segmented-btn {
+    @apply transition-colors cursor-pointer hover:bg-hover;
+  }
+
+  .segmented-btn-active {
+    @apply bg-inverted-bg text-inverted-fg cursor-pointer;
+  }
+}

@@ -2,9 +2,12 @@ spring:
   application:
     name: ev
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/evdb}
-    username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD:postgres}
+    url: jdbc:postgresql://localhost:5432/evdb
+    username: postgres
+    password: postgres
+    hikari:
+      maximum-pool-size: 5
+      max-lifetime: 240000
   jpa:
     hibernate:
       ddl-auto: update
@@ -14,8 +17,6 @@ spring:
         format_sql: true
         jdbc:
           time_zone: UTC
-
-
 
 server:
   port: ${PORT:8080}

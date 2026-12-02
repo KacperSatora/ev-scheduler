@@ -5,15 +5,10 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
-import java.time.Clock;
 import java.time.Duration;
 
 @Configuration
 public class AppConfig {
-    @Bean
-    public Clock clock() {
-        return Clock.systemUTC();
-    }
 
     @Bean
     public RestClient carbonIntensityRestClient() {
@@ -22,7 +17,6 @@ public class AppConfig {
         factory.setReadTimeout(Duration.ofSeconds(10));
 
         return RestClient.builder()
-                .baseUrl("https://api.carbonintensity.org.uk")
                 .requestFactory(factory)
                 .build();
     }

@@ -4,14 +4,10 @@ import com.kacpersatora.ev.energy.dto.CarbonApiResponse;
 import com.kacpersatora.ev.energy.dto.DailyEnergyMixResponse;
 import com.kacpersatora.ev.energy.dto.OptimalWindowResponse;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cglib.core.Local;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -22,36 +18,33 @@ import java.util.*;
 @RequiredArgsConstructor
 public class EnergyService {
 
-    private static final Set<String> CLEAN_FUELS = Set.of("biomass", "nuclear", "hydro", "wind", "solar");
-
-    private static final int FULL_DAY_INTERVALS = 48;
+    private static final Set<String> CLEAN_FUELS = Set.of(
+            "biomass", "nuclear", "hydro", "wind", "solar"
+    );
+    private static final long MAX_FORECAST_HOURS = 46;
 
     private final CarbonIntensityClient carbonIntensityClient;
-    private final Clock clock;
 
     public List<DailyEnergyMixResponse> getThreeDayEnergyMix() {
-        LocalDate today = LocalDate.now(clock);
-        List<LocalDate> targetDays = List.of(today, today.plusDays(1L), today.plusDays(2L));
-
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
         Instant from = today.atStartOfDay(ZoneOffset.UTC).toInstant();
-        Instant to = today.plusDays(3L).atStartOfDay(ZoneOffset.UTC).toInstant();
+        Instant to = Instant.now().plus(MAX_FORECAST_HOURS, ChronoUnit.HOURS);
 
-        List<CarbonApiResponse.Interval> intervals = carbonIntensityClient.fetchGenerationMix(from, to);
+        List<CarbonApiResponse.Interval> fetched = carbonIntensityClient.fetchGenerationMix(from, to);
 
-        Map<LocalDate, List<CarbonApiResponse.Interval>> byDate = new HashMap<>();
-        for (CarbonApiResponse.Interval interval : intervals) {
+        Map<LocalDate, List<CarbonApiResponse.Interval>> intervalsByDay = new HashMap<>();
+        for (CarbonApiResponse.Interval interval : fetched) {
             if (interval.from() == null || interval.generationmix() == null) {
                 continue;
             }
             LocalDate date = interval.from().withOffsetSameInstant(ZoneOffset.UTC).toLocalDate();
-            if (targetDays.contains(date)) {
-                byDate.computeIfAbsent(date, d -> new ArrayList<>()).add(interval);
-            }
+            intervalsByDay.computeIfAbsent(date, k -> new ArrayList<>()).add(interval);
         }
 
         List<DailyEnergyMixResponse> result = new ArrayList<>();
-        for (LocalDate day : targetDays) {
-            List<CarbonApiResponse.Interval> dayIntervals = byDate.getOrDefault(day, List.of());
+        for (int offset = 0; offset < 3; offset++) {
+            LocalDate day = today.plusDays(offset);
+            List<CarbonApiResponse.Interval> dayIntervals = intervalsByDay.getOrDefault(day, List.of());
             result.add(calculateDailySummary(day, dayIntervals));
         }
         return result;
@@ -65,17 +58,21 @@ public class EnergyService {
             );
         }
 
-        Instant now = clock.instant();
-        Instant horizonEnd = now.plus(48L, ChronoUnit.HOURS);
+        Instant now = Instant.now();
+        Instant horizonEnd = now.plus(MAX_FORECAST_HOURS, ChronoUnit.HOURS);
 
         List<CarbonApiResponse.Interval> rawIntervals =
                 carbonIntensityClient.fetchGenerationMix(now, horizonEnd);
 
-        List<CarbonApiResponse.Interval> upcoming = rawIntervals.stream()
-                .filter(i -> i.from() != null && i.to() != null && i.generationmix() != null)
-                .filter(i -> !i.from().toInstant().isBefore(now))
-                .sorted(Comparator.comparing(CarbonApiResponse.Interval::from))
-                .toList();
+        List<CarbonApiResponse.Interval> upcoming = new ArrayList<>();
+        for (CarbonApiResponse.Interval interval : rawIntervals) {
+            if (interval.from() != null && interval.to() != null && interval.generationmix() != null) {
+                if (!interval.from().toInstant().isBefore(now)) {
+                    upcoming.add(interval);
+                }
+            }
+        }
+        upcoming.sort(Comparator.comparing(CarbonApiResponse.Interval::from));
 
         int requiredSlots = hours * 2;
         if (upcoming.size() < requiredSlots) {
@@ -94,16 +91,17 @@ public class EnergyService {
                 continue;
             }
 
-            double avgClean = window.stream()
-                    .mapToDouble(this::calculateCleanShare)
-                    .average()
-                    .orElse(0.0d);
+            double cleanSum = 0.0;
+            for (CarbonApiResponse.Interval slot : window) {
+                cleanSum += calculateCleanShare(slot);
+            }
+            double avgClean = round(cleanSum / requiredSlots);
 
             if (bestWindow == null || avgClean > bestWindow.cleanEnergyPercentage()) {
                 bestWindow = new OptimalWindowResponse(
                         window.getFirst().from().toInstant(),
                         window.getLast().to().toInstant(),
-                        round(avgClean)
+                        avgClean
                 );
             }
         }
@@ -123,7 +121,7 @@ public class EnergyService {
             List<CarbonApiResponse.Interval> dayIntervals
     ) {
         if (dayIntervals.isEmpty()) {
-            return new DailyEnergyMixResponse(day, Map.of(), 0.0, 0, true);
+            return new DailyEnergyMixResponse(day, Map.of(), 0.0);
         }
 
         Map<String, Double> fuelTotals = new TreeMap<>();
@@ -145,20 +143,17 @@ public class EnergyService {
             }
         }
 
-        return new DailyEnergyMixResponse(
-                day,
-                averageMix,
-                round(cleanSum),
-                count,
-                count < FULL_DAY_INTERVALS
-        );
+        return new DailyEnergyMixResponse(day, averageMix, round(cleanSum));
     }
 
     private double calculateCleanShare(CarbonApiResponse.Interval interval) {
-        return interval.generationmix().stream()
-                .filter(mix -> CLEAN_FUELS.contains(mix.fuel().toLowerCase()))
-                .mapToDouble(CarbonApiResponse.FuelMix::perc)
-                .sum();
+        double sum = 0.0;
+        for (CarbonApiResponse.FuelMix mix : interval.generationmix()) {
+            if (CLEAN_FUELS.contains(mix.fuel().toLowerCase())) {
+                sum += mix.perc();
+            }
+        }
+        return sum;
     }
 
     private boolean isContiguous(List<CarbonApiResponse.Interval> window) {
@@ -173,8 +168,6 @@ public class EnergyService {
     }
 
     private double round(double value) {
-        return BigDecimal.valueOf(value)
-                .setScale(2, RoundingMode.HALF_UP)
-                .doubleValue();
+        return Math.round(value * 100.0) / 100.0;
     }
 }
